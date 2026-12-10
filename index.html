@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>구름 그리기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: #7ec3ee; color: #12314d;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select: none; -webkit-user-select: none;
+  }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  .hint {
+    position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+    z-index: 5; pointer-events: none; white-space: nowrap;
+    background: rgba(255,255,255,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,.65); color: #16405f;
+    font-size: 14.5px; font-weight: 600; letter-spacing: -.01em;
+    padding: 9px 16px; border-radius: 999px; box-shadow: 0 6px 24px rgba(30,80,130,.16);
+    transition: opacity .6s ease;
+  }
+  .hint b { color: #0b6cb8; }
+
+  .bar {
+    position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+    width: max-content; max-width: min(96vw, 920px); padding: 8px;
+    background: rgba(16,42,66,.42); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    border: 1px solid rgba(255,255,255,.28); border-radius: 22px;
+    box-shadow: 0 14px 40px rgba(10,40,70,.30);
+    transition: opacity .45s ease, transform .45s ease;
+  }
+  .bar.dim { opacity: .28; }
+  .bar:hover, .bar:focus-within { opacity: 1; }
+  .seg { display: flex; background: rgba(255,255,255,.16); border-radius: 999px; padding: 3px; gap: 2px; }
+  button {
+    font: inherit; border: 0; cursor: pointer; color: #fff; background: transparent;
+    min-height: 40px; padding: 8px 14px; border-radius: 999px;
+    font-size: 14px; font-weight: 650; letter-spacing: -.01em;
+    display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    transition: background .2s ease, color .2s ease, transform .12s ease;
+  }
+  button:active { transform: scale(.96); }
+  button svg { width: 18px; height: 18px; flex: none; }
+  .seg button { padding: 8px 13px; color: rgba(255,255,255,.82); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #14476e; box-shadow: 0 3px 12px rgba(0,0,0,.18); }
+  .act { background: rgba(255,255,255,.16); }
+  .act:hover { background: rgba(255,255,255,.28); }
+  .act[aria-pressed="true"] { background: #ffd66e; color: #5b3d00; }
+  .act:disabled { opacity: .55; cursor: wait; }
+  .divider { width: 1px; height: 26px; background: rgba(255,255,255,.25); }
+
+  /* camera panel */
+  .cam {
+    position: fixed; z-index: 6; left: 14px;
+    bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    width: 196px; padding: 10px; border-radius: 18px; color: #eaf4ff;
+    background: rgba(13,36,58,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,.25); box-shadow: 0 14px 36px rgba(8,32,56,.35);
+    display: none;
+  }
+  .cam.on { display: block; }
+  .cam .view { position: relative; border-radius: 12px; overflow: hidden; background: #0a2238; aspect-ratio: 4/3; }
+  .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam video.flip { transform: scaleX(-1); }
+  .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cam .status { font-size: 12.5px; font-weight: 600; margin: 8px 2px 2px; line-height: 1.45; }
+  .cam .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8ea6ba; margin-right: 6px; vertical-align: 1px; }
+  .cam .status.live .dot { background: #57e389; box-shadow: 0 0 8px #57e389; }
+  .cam details { margin-top: 6px; }
+  .cam summary { cursor: pointer; font-size: 13px; font-weight: 700; padding: 8px 2px; min-height: 36px; list-style: none; }
+  .cam summary::-webkit-details-marker { display: none; }
+  .cam summary::after { content: "＋"; float: right; opacity: .8; }
+  .cam details[open] summary::after { content: "－"; }
+  .cal { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 4px 8px; font-size: 12px; font-weight: 600; }
+  .cal input[type="range"] { width: 100%; accent-color: #ffd66e; height: 28px; margin: 0; }
+  .cal .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+  .cal .check input { width: 20px; height: 20px; accent-color: #ffd66e; margin: 0; }
+  .cam .note { font-size: 11.5px; line-height: 1.5; opacity: .82; margin: 6px 2px 0; }
+
+  /* help */
+  .help {
+    position: fixed; z-index: 8; inset: 0; display: none; place-items: center; padding: 20px;
+    background: rgba(10,32,54,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .help.on { display: grid; }
+  .help .card {
+    max-width: 520px; width: 100%; max-height: min(86vh, 720px); overflow: auto;
+    background: rgba(255,255,255,.96); border-radius: 24px; padding: 26px 26px 20px;
+    box-shadow: 0 30px 80px rgba(6,30,54,.4); color: #173a55;
+  }
+  .help h2 { margin: 0 0 4px; font-size: 21px; letter-spacing: -.02em; }
+  .help h3 { margin: 20px 0 6px; font-size: 15px; color: #0b6cb8; }
+  .help p, .help li { font-size: 14.5px; line-height: 1.65; }
+  .help p { margin: 6px 0; }
+  .help ol, .help ul { margin: 6px 0; padding-left: 20px; }
+  .help .close {
+    margin-top: 18px; width: 100%; justify-content: center; background: #0b6cb8; color: #fff;
+    position: sticky; bottom: 0; box-shadow: 0 -10px 24px rgba(255,255,255,.9);
+    min-height: 48px; font-size: 15px; border-radius: 14px;
+  }
+
+  .toast {
+    position: fixed; z-index: 9; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px));
+    transform: translate(-50%, -8px); max-width: min(92vw, 480px); text-align: center;
+    background: rgba(13,38,60,.88); color: #fff; font-size: 14px; font-weight: 600; line-height: 1.5;
+    padding: 11px 18px; border-radius: 16px; opacity: 0; pointer-events: none;
+    transition: opacity .3s ease, transform .3s ease; box-shadow: 0 14px 36px rgba(8,32,56,.35);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .exit-proj {
+    position: fixed; z-index: 7; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px;
+    display: none; background: rgba(255,255,255,.22); color: #fff; opacity: .35;
+    border: 1px solid rgba(255,255,255,.4); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .exit-proj:hover { opacity: 1; }
+  body.projector .bar, body.projector .hint, body.projector .cam { display: none !important; }
+  body.projector .exit-proj { display: inline-flex; }
+  body.projector #sky { cursor: none; }
+
+  @media (max-width: 640px) {
+    .hint { font-size: 13px; padding: 8px 13px; max-width: 94vw; white-space: normal; text-align: center; }
+    .bar { border-radius: 20px; gap: 6px; padding: 7px; bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+    button { padding: 8px 11px; font-size: 13.5px; }
+    .seg button { padding: 8px 10px; }
+    .divider { display: none; }
+    .help-label { display: none; }
+    .seg { order: 1; } #btnExample { order: 2; } #btnHelp { order: 3; }
+    #btnCamera { order: 4; } #btnProjector { order: 5; } #btnClear { order: 6; }
+    .cam { width: 168px; bottom: calc(128px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="구름 그리기 하늘"></canvas>
+
+<div class="hint" id="hint"><b>손가락으로 그려보세요</b> · 잡아 밀면 날아가요</div>
+<div class="toast" id="toast" role="status"></div>
+
+<div class="cam" id="camPanel">
+  <div class="view">
+    <video id="camVideo" playsinline muted></video>
+    <canvas id="camOverlay" width="352" height="264"></canvas>
+  </div>
+  <div class="status" id="camStatus"><span class="dot"></span>카메라 준비 중…</div>
+  <details>
+    <summary>카메라 위치 맞추기</summary>
+    <div class="cal">
+      <label for="calL">왼쪽</label><input id="calL" type="range" min="0" max="40" value="0">
+      <label for="calR">오른쪽</label><input id="calR" type="range" min="0" max="40" value="0">
+      <label for="calT">위</label><input id="calT" type="range" min="0" max="40" value="0">
+      <label for="calB">아래</label><input id="calB" type="range" min="0" max="40" value="0">
+      <label class="check"><input id="calFlip" type="checkbox" checked> 좌우 반전 (카메라가 나를 볼 때)</label>
+    </div>
+    <p class="note">프로젝터로 벽에 쏠 때는 카메라를 프로젝터 옆에서 벽 쪽으로 향하게 두고, 노란 사각형이 벽 화면에 딱 맞도록 조절하세요. 그때는 좌우 반전을 끄는 게 맞아요.</p>
+  </details>
+</div>
+
+<nav class="bar" id="bar" aria-label="조작">
+  <div class="seg" role="group" aria-label="하늘 바꾸기">
+    <button type="button" data-sky="day" aria-pressed="true">맑은 낮</button>
+    <button type="button" data-sky="sunset" aria-pressed="false">노을</button>
+    <button type="button" data-sky="night" aria-pressed="false">달밤</button>
+  </div>
+  <div class="divider"></div>
+  <button type="button" class="act" id="btnExample">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.8-9C.6 8.9 2.4 5 6 5c2.2 0 3.6 1.2 4.5 2.6l1.5 2 1.5-2C14.4 6.2 15.8 5 18 5c3.6 0 5.4 3.9 3.8 7-2.3 4.4-9.8 9-9.8 9z" transform="scale(.92) translate(1,0)"/></svg>
+    예시 구름
+  </button>
+  <button type="button" class="act" id="btnCamera" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    <span id="camLabel">카메라 손 추적</span>
+  </button>
+  <button type="button" class="act" id="btnProjector">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    프로젝터 모드
+  </button>
+  <button type="button" class="act" id="btnClear">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+    지우기
+  </button>
+  <button type="button" class="act" id="btnHelp" aria-label="사용법">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span class="help-label">사용법</span>
+  </button>
+</nav>
+
+<button type="button" class="exit-proj" id="btnExitProj">프로젝터 모드 끄기 ✕</button>
+
+<div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="card">
+    <h2 id="helpTitle">구름 그리기 사용법</h2>
+    <p>하늘에 그린 모양 그대로 몽실한 구름이 돼요.</p>
+    <h3>손가락 · 마우스로</h3>
+    <ul>
+      <li>빈 하늘을 <b>끌어서 그리면</b> 그 모양의 구름이 생겨요. 하트처럼 닫힌 모양을 그리면 안까지 구름으로 채워져요.</li>
+      <li>구름을 <b>잡아 끌다가 휙 놓으면</b> 하늘 멀리 날아가요. 화면 밖으로 나가면 반대쪽에서 다시 들어와요.</li>
+      <li>구름을 <b>두 번 톡톡</b> 누르면 반짝이며 사라져요.</li>
+    </ul>
+    <h3>카메라 손 추적으로</h3>
+    <ul>
+      <li><b>카메라 손 추적</b>을 켜고 카메라 앞에 손을 보여주세요.</li>
+      <li><b>엄지와 검지를 붙이면</b> 그리기·잡기 시작, <b>떼면</b> 구름이 완성되거나 날아가요.</li>
+      <li>손은 한 사람 것만 따라가요. 밝은 곳에서 더 잘 인식돼요.</li>
+    </ul>
+    <h3>프로젝터로 벽에 쏘기</h3>
+    <ol>
+      <li>노트북을 프로젝터에 연결하고, 이 화면을 벽에 크게 쏘세요.</li>
+      <li><b>프로젝터 모드</b>를 눌러 전체화면으로 만들고 버튼을 숨기세요.</li>
+      <li>카메라(노트북 카메라나 웹캠)를 프로젝터 옆에 두고 벽 쪽을 향하게 하세요.</li>
+      <li>카메라 손 추적을 켠 뒤 <b>카메라 위치 맞추기</b>에서 노란 사각형이 벽 화면과 딱 맞도록 조절하고, 좌우 반전은 끄세요.</li>
+      <li>벽 앞에서 손을 움직이면, 손끝이 닿는 자리에 구름이 그려져요.</li>
+    </ol>
+    <p>현장 조명과 거리에 따라 손 인식이 흔들릴 수 있어요. 카메라와 벽 사이가 너무 멀면 손이 작게 보여 인식이 어려우니, 벽 가까이에서 해보세요.</p>
+    <button type="button" class="close" id="btnCloseHelp">알겠어요</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("sky");
+  var ctx = canvas.getContext("2d");
+  var hintEl = document.getElementById("hint");
+  var toastEl = document.getElementById("toast");
+  var barEl = document.getElementById("bar");
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var W = 0, H = 0, DPR = 1, S = 1; // S = puff scale by screen size
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    S = Math.max(0.62, Math.min(1.15, Math.min(W, H) / 680));
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  /* ---------- palettes ---------- */
+  function rgb(c) { return c; }
+  var SKIES = {
+    day:    { top: [58,150,224], mid: [126,195,238], bot: [214,240,252], hill: [150,196,222], sun: [255,236,170], sunX: .80, sunY: .17, sunR: 46, stars: 0,   moon: 0, cloud: [255,255,255], shade: [168,203,238], amb: .55 },
+    sunset: { top: [74,72,148],  mid: [232,116,110], bot: [255,196,130], hill: [122,84,120],  sun: [255,176,102], sunX: .50, sunY: .66, sunR: 62, stars: .25, moon: 0, cloud: [255,238,226], shade: [238,158,168], amb: .45 },
+    night:  { top: [10,20,54],   mid: [28,44,92],    bot: [64,84,140],   hill: [24,36,72],    sun: [240,244,255], sunX: .82, sunY: .16, sunR: 34, stars: 1,   moon: 1, cloud: [216,228,250], shade: [120,142,196], amb: .32 }
+  };
+  var skyName = "day";
+  var cur = JSON.parse(JSON.stringify(SKIES.day));
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function lerpC(a, b, t) { return [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)]; }
+  function css(c, a) { return "rgba(" + (c[0]|0) + "," + (c[1]|0) + "," + (c[2]|0) + "," + (a == null ? 1 : a) + ")"; }
+  function stepSky(dt) {
+    var t = SKIES[skyName], k = Math.min(1, dt * 1.6);
+    ["top","mid","bot","hill","sun","cloud","shade"].forEach(function (key) { cur[key] = lerpC(cur[key], t[key], k); });
+    ["sunX","sunY","sunR","stars","moon","amb"].forEach(function (key) { cur[key] = lerp(cur[key], t[key], k); });
+    spritesDirty = true;
+  }
+
+  /* ---------- puff sprites ---------- */
+  var puffSprite = null, shadeSprite = null, spritesDirty = true, spriteKey = "";
+  function makeSprite(color) {
+    var c = document.createElement("canvas"); c.width = c.height = 256;
+    var g = c.getContext("2d");
+    var grad = g.createRadialGradient(128, 118, 10, 128, 128, 128);
+    grad.addColorStop(0, css(color, 1));
+    grad.addColorStop(0.52, css(color, 0.96));
+    grad.addColorStop(0.78, css(color, 0.55));
+    grad.addColorStop(1, css(color, 0));
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    return c;
+  }
+  function refreshSprites() {
+    var key = cur.cloud.map(function (v) { return v | 0; }).join(",") + "|" + cur.shade.map(function (v) { return v | 0; }).join(",");
+    if (key === spriteKey) return;
+    spriteKey = key;
+    puffSprite = makeSprite(cur.cloud);
+    shadeSprite = makeSprite(cur.shade);
+  }
+
+  /* ---------- sound (soft pops) ---------- */
+  var audioCtx = null;
+  function pop(freqFrom, freqTo, dur, vol) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freqFrom, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, freqTo), t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur + 0.05);
+    } catch (e) { /* no audio */ }
+  }
+
+  /* ---------- clouds ---------- */
+  var clouds = [], particles = [], ambient = [];
+  var MAX_CLOUDS = 14;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function makeAmbient() {
+    ambient = [];
+    for (var i = 0; i < 6; i++) {
+      var puffs = [], n = 6 + (Math.random() * 6 | 0);
+      for (var j = 0; j < n; j++) {
+        puffs.push({ dx: (j - n / 2) * rand(26, 40), dy: rand(-16, 14) - Math.sin(j / n * Math.PI) * 18, r: rand(30, 58), phase: rand(0, 6.28) });
+      }
+      ambient.push({ x: Math.random(), y: rand(0.06, 0.62), scale: rand(0.42, 0.95), speed: rand(4, 11) * (reduced ? 0.3 : 1), puffs: puffs });
+    }
+  }
+  makeAmbient();
+
+  function resample(points, spacing) {
+    if (points.length < 2) return points.slice();
+    var out = [points[0]], acc = 0;
+    for (var i = 1; i < points.length; i++) {
+      var a = points[i - 1], b = points[i];
+      var d = Math.hypot(b.x - a.x, b.y - a.y);
+      var from = spacing - acc;
+      while (from <= d) {
+        var t = from / d;
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        from += spacing;
+      }
+      acc = (acc + d) % spacing;
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+  function polygonArea(points) {
+    var a = 0;
+    for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
+      a += (points[j].x + points[i].x) * (points[j].y - points[i].y);
+    }
+    return Math.abs(a / 2);
+  }
+  function pointInPolygon(x, y, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  function cloudFromStroke(points) {
+    var spacing = 17 * S + 6;
+    var pts = resample(points, spacing);
+    var cx = 0, cy = 0;
+    pts.forEach(function (p) { cx += p.x; cy += p.y; });
+    cx /= pts.length; cy /= pts.length;
+
+    var puffs = [];
+    var closed = points.length > 8 &&
+      Math.hypot(points[0].x - points[points.length - 1].x, points[0].y - points[points.length - 1].y) < 90 * S + 30 &&
+      polygonArea(points) > 9000 * S * S;
+
+    if (closed) {
+      var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      points.forEach(function (p) {
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      });
+      var step = 30 * S + 8;
+      for (var gx = minX + step / 2; gx < maxX; gx += step) {
+        for (var gy = minY + step / 2; gy < maxY; gy += step) {
+          if (pointInPolygon(gx, gy, points)) {
+            puffs.push({ dx: gx - cx + rand(-6, 6), dy: gy - cy + rand(-6, 6), r: rand(30, 44) * S + 8, phase: rand(0, 6.28), tone: rand(0, 0.5) });
+          }
+        }
+      }
+    }
+    pts.forEach(function (p, i) {
+      var wave = Math.sin(i * 1.7) * 0.5 + 0.5;
+      puffs.push({
+        dx: p.x - cx + rand(-5, 5), dy: p.y - cy + rand(-5, 5),
+        r: (24 + wave * 20 + rand(-4, 6)) * S + 7, phase: rand(0, 6.28), tone: rand(0, 0.35)
+      });
+    });
+    if (puffs.length > 130) puffs = puffs.filter(function (_, i) { return i % 2 === 0 || i < 40; });
+
+    var rad = 0;
+    puffs.forEach(function (p) { rad = Math.max(rad, Math.hypot(p.dx, p.dy) + p.r); });
+    return { x: cx, y: cy, vx: rand(-8, 8), vy: 0, puffs: puffs, rad: rad, rot: 0, vr: 0, born: performance.now(), grabbed: false, drift: rand(-9, 9) };
+  }
+
+  function puffCluster(x, y) {
+    var pts = [];
+    for (var i = 0; i < 9; i++) {
+      var a = i / 9 * Math.PI * 2;
+      pts.push({ x: x + Math.cos(a) * 34 * S, y: y + Math.sin(a) * 22 * S });
+    }
+    pts.push(pts[0]);
+    return cloudFromStroke(pts);
+  }
+
+  function addCloud(cloud, silent) {
+    clouds.push(cloud);
+    if (clouds.length > MAX_CLOUDS) {
+      var old = clouds.shift();
+      burst(old.x, old.y, 10);
+    }
+    burst(cloud.x, cloud.y, 14);
+    if (!silent) pop(520, 880, 0.22, 0.045);
+    hideHintSoon();
+  }
+
+  function burst(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, Math.PI * 2), sp = rand(20, 130);
+      particles.push({ x: x + rand(-30, 30) * S, y: y + rand(-18, 18) * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: 0, ttl: rand(0.5, 1.1), r: rand(1.6, 3.6) });
+    }
+  }
+
+  /* example shapes */
+  var exampleIdx = 0;
+  function exampleCloud() {
+    var cx = W * rand(0.3, 0.7), cy = H * rand(0.28, 0.48), R = Math.min(W, H) * 0.16;
+    var pts = [], i, a;
+    var kind = exampleIdx++ % 3;
+    if (kind === 0) { // heart
+      for (i = 0; i <= 60; i++) {
+        var t = i / 60 * Math.PI * 2;
+        pts.push({
+          x: cx + R * 0.95 * Math.pow(Math.sin(t), 3),
+          y: cy - R * (0.82 * Math.cos(t) - 0.32 * Math.cos(2 * t) - 0.16 * Math.cos(3 * t) - 0.08 * Math.cos(4 * t)) * 0.95
+        });
+      }
+    } else if (kind === 1) { // star
+      for (i = 0; i <= 10; i++) {
+        a = -Math.PI / 2 + i * Math.PI / 5;
+        var rr = i % 2 === 0 ? R * 1.05 : R * 0.48;
+        pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+      }
+      pts = resample(pts, 14);
+    } else { // fish-ish / whale arc
+      for (i = 0; i <= 40; i++) {
+        a = i / 40 * Math.PI * 2;
+        pts.push({ x: cx + Math.cos(a) * R * 1.25, y: cy + Math.sin(a) * R * 0.62 - Math.cos(a) * R * 0.12 });
+      }
+      pts.push({ x: cx + R * 1.55, y: cy - R * 0.5 });
+      pts.push({ x: cx + R * 1.5, y: cy + R * 0.45 });
+      pts.push({ x: cx + R * 1.2, y: cy });
+    }
+    addCloud(cloudFromStroke(pts));
+  }
+
+  /* ---------- stars & birds ---------- */
+  var stars = [];
+  for (var si = 0; si < 170; si++) stars.push({ x: Math.random(), y: Math.random() * 0.75, r: rand(0.7, 2.1), phase: rand(0, 6.28) });
+  var birds = [];
+  for (var bi = 0; bi < 5; bi++) birds.push({ x: Math.random(), y: rand(0.12, 0.4), speed: rand(14, 26), phase: rand(0, 6.28), size: rand(7, 12) });
+
+  /* ---------- drawing ---------- */
+  function drawPuffs(puffs, x, y, scale, alpha, time, rot) {
+    var i, p, breathe;
+    ctx.save();
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    // soft underside shade
+    for (i = 0; i < puffs.length; i++) {
+      p = puffs[i];
+      breathe = 1 + Math.sin(time * 0.9 + p.phase) * 0.045;
+      var r = p.r * scale * breathe;
+      ctx.drawImage(shadeSprite, p.dx * scale - r, p.dy * scale - r + r * 0.34, r * 2, r * 2);
+    }
+    for (i = 0; i < puffs.length; i++) {
+      p = puffs[i];
+      breathe = 1 + Math.sin(time * 0.9 + p.phase) * 0.045;
+      var r2 = p.r * scale * breathe;
+      ctx.drawImage(puffSprite, p.dx * scale - r2, p.dy * scale - r2, r2 * 2, r2 * 2);
+    }
+    for (i = 0; i < puffs.length; i++) {
+      p = puffs[i];
+      if (!p.tone) continue;
+      breathe = 1 + Math.sin(time * 0.9 + p.phase) * 0.045;
+      var r3 = p.r * scale * breathe * 0.92;
+      ctx.globalAlpha = alpha * p.tone;
+      ctx.drawImage(shadeSprite, p.dx * scale - r3, p.dy * scale - r3 + r3 * 0.42, r3 * 2, r3 * 2);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSky(time) {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, css(cur.top));
+    g.addColorStop(0.55, css(cur.mid));
+    g.addColorStop(1, css(cur.bot));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    if (cur.stars > 0.02) {
+      stars.forEach(function (st) {
+        var tw = 0.55 + 0.45 * Math.sin(time * 1.6 + st.phase);
+        ctx.globalAlpha = cur.stars * tw;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(st.x * W, st.y * H, st.r, 0, 6.283);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // sun / moon
+    var sx = cur.sunX * W, sy = cur.sunY * H, sr = cur.sunR * S + 12;
+    var glow = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 4.2);
+    glow.addColorStop(0, css(cur.sun, 0.55));
+    glow.addColorStop(1, css(cur.sun, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - sr * 4.2, sy - sr * 4.2, sr * 8.4, sr * 8.4);
+    ctx.fillStyle = css(cur.sun, 0.98);
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, 6.283);
+    if (cur.moon > 0.02) { // carve a crescent, deeper as night falls
+      ctx.arc(sx + sr * 0.5 * cur.moon, sy - sr * 0.3 * cur.moon, sr * 0.88, 0, 6.283);
+      ctx.fill("evenodd");
+    } else {
+      ctx.fill();
+    }
+
+    // birds (fade out at night)
+    var birdAlpha = (1 - cur.stars) * 0.5;
+    if (birdAlpha > 0.03) {
+      ctx.strokeStyle = "rgba(30,55,85," + birdAlpha + ")";
+      ctx.lineWidth = 2; ctx.lineCap = "round";
+      birds.forEach(function (b) {
+        var bx = b.x * W, by = b.y * H + Math.sin(time * 0.8 + b.phase) * 6;
+        var flap = Math.sin(time * 6 + b.phase) * b.size * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(bx - b.size, by - flap);
+        ctx.quadraticCurveTo(bx - b.size * 0.4, by + 2, bx, by);
+        ctx.quadraticCurveTo(bx + b.size * 0.4, by + 2, bx + b.size, by - flap);
+        ctx.stroke();
+      });
+    }
+
+    // distant hills / cloud sea
+    ctx.fillStyle = css(cur.hill, 0.35);
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (var x = 0; x <= W; x += 24) {
+      ctx.lineTo(x, H * 0.93 - Math.sin(x * 0.004 + 1.7) * H * 0.028 - Math.sin(x * 0.011) * H * 0.012);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = css(cur.hill, 0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (var x2 = 0; x2 <= W; x2 += 24) {
+      ctx.lineTo(x2, H * 0.965 - Math.sin(x2 * 0.005 + 4.2) * H * 0.02);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+
+  /* ---------- interaction state ---------- */
+  var stroke = null;        // {points:[], source}
+  var grab = null;          // {cloud, dx, dy, samples:[{x,y,t}], source}
+  var handCursor = null;    // {x, y, pinching, seen}
+  var lastTap = { cloud: null, time: 0 };
+
+  function cloudAt(x, y) {
+    for (var i = clouds.length - 1; i >= 0; i--) {
+      var c = clouds[i];
+      if (Math.hypot(x - c.x, y - c.y) > c.rad + 30) continue;
+      for (var j = 0; j < c.puffs.length; j++) {
+        var p = c.puffs[j];
+        if (Math.hypot(x - (c.x + p.dx), y - (c.y + p.dy)) < p.r * 0.95) return c;
+      }
+    }
+    return null;
+  }
+
+  function pressStart(x, y, source) {
+    var c = cloudAt(x, y);
+    if (c) {
+      var now = performance.now();
+      if (lastTap.cloud === c && now - lastTap.time < 380) { // double tap = pop
+        clouds.splice(clouds.indexOf(c), 1);
+        burst(c.x, c.y, 26);
+        pop(900, 300, 0.25, 0.05);
+        lastTap = { cloud: null, time: 0 };
+        return;
+      }
+      lastTap = { cloud: c, time: now };
+      c.grabbed = true; c.vx = 0; c.vy = 0; c.vr = 0;
+      grab = { cloud: c, dx: c.x - x, dy: c.y - y, samples: [{ x: x, y: y, t: now }], source: source, moved: 0 };
+      // bring to front
+      clouds.splice(clouds.indexOf(c), 1); clouds.push(c);
+    } else {
+      stroke = { points: [{ x: x, y: y }], source: source };
+    }
+  }
+  function pressMove(x, y, source) {
+    if (grab && grab.source === source) {
+      var c = grab.cloud;
+      grab.moved += Math.hypot(x - grab.samples[grab.samples.length - 1].x, y - grab.samples[grab.samples.length - 1].y);
+      c.x = x + grab.dx; c.y = y + grab.dy;
+      grab.samples.push({ x: x, y: y, t: performance.now() });
+      if (grab.samples.length > 8) grab.samples.shift();
+    } else if (stroke && stroke.source === source) {
+      var last = stroke.points[stroke.points.length - 1];
+      if (Math.hypot(x - last.x, y - last.y) > 4) stroke.points.push({ x: x, y: y });
+    }
+  }
+  function pressEnd(x, y, source) {
+    if (grab && grab.source === source) {
+      var c = grab.cloud;
+      c.grabbed = false;
+      var s = grab.samples;
+      var vx = 0, vy = 0;
+      if (s.length >= 2) {
+        var a = s[0], b = s[s.length - 1];
+        var dt = Math.max(16, b.t - a.t) / 1000;
+        vx = (b.x - a.x) / dt; vy = (b.y - a.y) / dt;
+      }
+      var speed = Math.hypot(vx, vy);
+      var cap = 1700;
+      if (speed > cap) { vx *= cap / speed; vy *= cap / speed; speed = cap; }
+      c.vx = vx; c.vy = vy;
+      c.vr = Math.max(-0.7, Math.min(0.7, vx * 0.00035));
+      if (speed > 420) { burst(c.x, c.y, 12); pop(700, 180, 0.35, 0.04); }
+      grab = null;
+    } else if (stroke && stroke.source === source) {
+      var pts = stroke.points;
+      stroke = null;
+      var len = 0;
+      for (var i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+      if (len < 26) addCloud(puffCluster(pts[0].x, pts[0].y));
+      else addCloud(cloudFromStroke(pts));
+    }
+  }
+
+  var activePointer = null;
+  canvas.addEventListener("pointerdown", function (e) {
+    if (activePointer !== null) return;
+    activePointer = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    pressStart(e.clientX, e.clientY, "pointer");
+    wakeBar();
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== activePointer) return;
+    pressMove(e.clientX, e.clientY, "pointer");
+  });
+  function pointerDone(e) {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
+    pressEnd(e.clientX, e.clientY, "pointer");
+  }
+  canvas.addEventListener("pointerup", pointerDone);
+  canvas.addEventListener("pointercancel", pointerDone);
+
+  /* ---------- main loop ---------- */
+  var lastT = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    var time = now / 1000;
+    stepSky(dt);
+    refreshSprites();
+    drawSky(time);
+
+    // ambient clouds
+    ambient.forEach(function (a) {
+      a.x += (a.speed * dt) / Math.max(W, 1);
+      if (a.x > 1.35) { a.x = -0.35; a.y = rand(0.06, 0.62); }
+      drawPuffs(a.puffs, a.x * W, a.y * H + Math.sin(time * 0.4 + a.scale * 9) * 5, a.scale * S, cur.amb * 0.75, time, 0);
+    });
+
+    // user clouds physics + draw
+    clouds.forEach(function (c) {
+      if (!c.grabbed) {
+        var damp = Math.exp(-dt * 0.55);
+        c.vx = c.drift + (c.vx - c.drift) * damp;
+        c.vy *= Math.exp(-dt * 1.1);
+        c.vr *= Math.exp(-dt * 0.8);
+        c.rot += c.vr * dt;
+        c.rot *= Math.exp(-dt * 0.35);
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        // wrap horizontally, soft-bounce vertically
+        if (c.x < -c.rad - 50) c.x = W + c.rad + 40;
+        if (c.x > W + c.rad + 50) c.x = -c.rad - 40;
+        var topLim = Math.min(c.rad * 0.55, H * 0.3), botLim = H - Math.min(c.rad * 0.4, H * 0.22);
+        if (c.y < topLim) { c.y = topLim; c.vy = Math.abs(c.vy) * 0.4; }
+        if (c.y > botLim) { c.y = botLim; c.vy = -Math.abs(c.vy) * 0.4; }
+      }
+      var age = Math.min(1, (now - c.born) / 450);
+      var popScale = 0.72 + 0.28 * (1 - Math.pow(1 - age, 3)) + Math.sin(age * Math.PI) * 0.05;
+      var bob = reduced ? 0 : Math.sin(time * 0.7 + c.drift) * 4;
+      drawPuffs(c.puffs, c.x, c.y + bob, popScale, 0.97, time, c.rot);
+    });
+
+    // stroke preview
+    if (stroke && stroke.points.length > 1) {
+      var preview = cloudFromStrokePreview(stroke.points);
+      drawPuffs(preview.puffs, preview.x, preview.y, 1, 0.75, time, 0);
+    }
+
+    // particles
+    particles = particles.filter(function (p) { return p.life < p.ttl; });
+    particles.forEach(function (p) {
+      p.life += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy -= 26 * dt; p.vx *= Math.exp(-dt * 1.6);
+      var a = 1 - p.life / p.ttl;
+      ctx.globalAlpha = a * 0.9;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = a * 0.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.4, 0, 6.283); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // hand cursor
+    if (handCursor && handCursor.seen) {
+      var hx = handCursor.x, hy = handCursor.y;
+      ctx.save();
+      ctx.strokeStyle = handCursor.pinching ? "#ffd66e" : "rgba(255,255,255,.95)";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "rgba(20,60,100,.45)"; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(hx, hy, handCursor.pinching ? 13 : 19, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = handCursor.pinching ? "#ffd66e" : "#ffffff";
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+
+    requestAnimationFrame(frame);
+  }
+  var previewCache = { len: 0, cloud: null };
+  function cloudFromStrokePreview(points) {
+    if (previewCache.cloud && Math.abs(points.length - previewCache.len) < 3) return previewCache.cloud;
+    var c = cloudFromStroke(points);
+    previewCache = { len: points.length, cloud: c };
+    return c;
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- initial clouds ---------- */
+  setTimeout(function () {
+    var heartPts = [], i, t;
+    var cx = W * 0.30, cy = H * 0.34, R = Math.min(W, H) * 0.13;
+    for (i = 0; i <= 60; i++) {
+      t = i / 60 * Math.PI * 2;
+      heartPts.push({
+        x: cx + R * 0.95 * Math.pow(Math.sin(t), 3),
+        y: cy - R * (0.82 * Math.cos(t) - 0.32 * Math.cos(2 * t) - 0.16 * Math.cos(3 * t) - 0.08 * Math.cos(4 * t)) * 0.95
+      });
+    }
+    addCloud(cloudFromStroke(heartPts), true);
+    addCloud(puffCluster(W * 0.68, H * 0.26), true);
+    var wave = [];
+    for (i = 0; i <= 40; i++) {
+      var a = i / 40 * Math.PI * 2;
+      wave.push({ x: W * 0.58 + Math.cos(a) * Math.min(W,H) * 0.17, y: H * 0.58 + Math.sin(a) * Math.min(W,H) * 0.075 });
+    }
+    addCloud(cloudFromStroke(wave), true);
+  }, 60);
+
+  /* ---------- UI ---------- */
+  var toastTimer = null;
+  function toast(msg, ms) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, ms || 3400);
+  }
+  var hintHidden = false;
+  function hideHintSoon() {
+    if (hintHidden) return;
+    hintHidden = true;
+    setTimeout(function () { hintEl.style.opacity = "0"; }, 2600);
+  }
+  setTimeout(hideHintSoon, 9000);
+
+  var barTimer = null;
+  function wakeBar() {
+    barEl.classList.remove("dim");
+    clearTimeout(barTimer);
+    barTimer = setTimeout(function () { barEl.classList.add("dim"); }, 6000);
+  }
+  wakeBar();
+  document.addEventListener("pointermove", function (e) {
+    if (e.clientY > H - 130) wakeBar();
+  });
+
+  document.querySelectorAll("[data-sky]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      skyName = btn.getAttribute("data-sky");
+      document.querySelectorAll("[data-sky]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      wakeBar();
+    });
+  });
+  document.getElementById("btnExample").addEventListener("click", function () { exampleCloud(); wakeBar(); });
+  document.getElementById("btnClear").addEventListener("click", function () {
+    clouds.forEach(function (c) { burst(c.x, c.y, 8); });
+    clouds = [];
+    pop(600, 240, 0.3, 0.04);
+    wakeBar();
+  });
+  var helpEl = document.getElementById("help");
+  document.getElementById("btnHelp").addEventListener("click", function () { helpEl.classList.add("on"); });
+  document.getElementById("btnCloseHelp").addEventListener("click", function () { helpEl.classList.remove("on"); });
+  helpEl.addEventListener("click", function (e) { if (e.target === helpEl) helpEl.classList.remove("on"); });
+
+  /* projector mode */
+  var btnProj = document.getElementById("btnProjector");
+  function setProjector(on) {
+    document.body.classList.toggle("projector", on);
+    if (on) {
+      toast("프로젝터 모드예요. 오른쪽 위 버튼으로 끌 수 있어요.", 2600);
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+    setTimeout(resize, 120);
+  }
+  btnProj.addEventListener("click", function () { setProjector(true); });
+  document.getElementById("btnExitProj").addEventListener("click", function () { setProjector(false); wakeBar(); });
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && document.body.classList.contains("projector")) {
+      document.body.classList.remove("projector");
+      wakeBar();
+    }
+    setTimeout(resize, 80);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { helpEl.classList.remove("on"); setProjector(false); }
+  });
+
+  /* ---------- camera hand tracking (MediaPipe Hands) ---------- */
+  var camPanel = document.getElementById("camPanel");
+  var camVideo = document.getElementById("camVideo");
+  var camStatus = document.getElementById("camStatus");
+  var camOverlay = document.getElementById("camOverlay");
+  var camCtx = camOverlay.getContext("2d");
+  var btnCamera = document.getElementById("btnCamera");
+  var camLabel = document.getElementById("camLabel");
+  var cal = { l: 0, r: 0, t: 0, b: 0, flip: true };
+  ["calL","calR","calT","calB"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", function (e) {
+      cal[id.slice(3).toLowerCase()] = Number(e.target.value) / 100;
+    });
+  });
+  document.getElementById("calFlip").addEventListener("change", function (e) {
+    cal.flip = e.target.checked;
+    camVideo.classList.toggle("flip", cal.flip);
+  });
+  camVideo.classList.add("flip");
+
+  var camOn = false, camStream = null, hands = null, sending = false, handLostAt = 0;
+  var smooth = null, pinching = false;
+
+  function setCamStatus(text, live) {
+    camStatus.innerHTML = '<span class="dot"></span>' + text;
+    camStatus.classList.toggle("live", !!live);
+  }
+
+  function mapPoint(nx, ny) {
+    var x = (nx - cal.l) / Math.max(0.2, 1 - cal.l - cal.r);
+    var y = (ny - cal.t) / Math.max(0.2, 1 - cal.t - cal.b);
+    if (cal.flip) x = 1 - x;
+    return { x: Math.max(0, Math.min(1, x)) * W, y: Math.max(0, Math.min(1, y)) * H, nx: nx, ny: ny };
+  }
+
+  function onHandResults(results) {
+    drawCamOverlay(results);
+    var lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+    if (!lm) {
+      if (handCursor && handCursor.seen && performance.now() - handLostAt > 450) {
+        handCursor.seen = false;
+        if (pinching) { pinching = false; pressEnd(handCursor.x, handCursor.y, "hand"); }
+        setCamStatus("손을 카메라에 보여주세요", false);
+      }
+      return;
+    }
+    handLostAt = performance.now();
+    var tip = lm[8], thumb = lm[4], wrist = lm[0], mid = lm[9];
+    var handSize = Math.hypot(mid.x - wrist.x, mid.y - wrist.y) || 0.1;
+    var pinchDist = Math.hypot(tip.x - thumb.x, tip.y - thumb.y) / handSize;
+    var midPoint = { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 };
+    var mapped = mapPoint(midPoint.x, midPoint.y);
+
+    if (!smooth) smooth = { x: mapped.x, y: mapped.y };
+    var k = pinching ? 0.55 : 0.4;
+    smooth.x += (mapped.x - smooth.x) * k;
+    smooth.y += (mapped.y - smooth.y) * k;
+
+    var wasPinching = pinching;
+    if (!pinching && pinchDist < 0.34) pinching = true;
+    else if (pinching && pinchDist > 0.52) pinching = false;
+
+    handCursor = { x: smooth.x, y: smooth.y, pinching: pinching, seen: true };
+    setCamStatus(pinching ? "그리는 중… 손가락을 떼면 완성돼요" : "엄지와 검지를 붙여 그려보세요", true);
+
+    if (pinching && !wasPinching) pressStart(smooth.x, smooth.y, "hand");
+    else if (pinching && wasPinching) pressMove(smooth.x, smooth.y, "hand");
+    else if (!pinching && wasPinching) pressEnd(smooth.x, smooth.y, "hand");
+  }
+
+  function drawCamOverlay(results) {
+    var w = camOverlay.width, h = camOverlay.height;
+    camCtx.clearRect(0, 0, w, h);
+    // calibration rect (in preview coords; preview is flipped when cal.flip)
+    var x0 = cal.l * w, x1 = (1 - cal.r) * w, y0 = cal.t * h, y1 = (1 - cal.b) * h;
+    if (cal.flip) { var tmp = w - x1; x1 = w - x0; x0 = tmp; }
+    camCtx.strokeStyle = "#ffd66e"; camCtx.lineWidth = 3;
+    camCtx.setLineDash([8, 6]);
+    camCtx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    camCtx.setLineDash([]);
+    var lm = results && results.multiHandLandmarks && results.multiHandLandmarks[0];
+    if (lm) {
+      [4, 8].forEach(function (idx) {
+        var px = lm[idx].x * w, py = lm[idx].y * h;
+        if (cal.flip) px = w - px;
+        camCtx.fillStyle = pinching ? "#ffd66e" : "#ffffff";
+        camCtx.beginPath(); camCtx.arc(px, py, 7, 0, 6.283); camCtx.fill();
+        camCtx.strokeStyle = "rgba(20,60,100,.6)"; camCtx.lineWidth = 2; camCtx.stroke();
+      });
+    }
+  }
+
+  function camLoop() {
+    if (!camOn) return;
+    if (hands && !sending && camVideo.readyState >= 2) {
+      sending = true;
+      hands.send({ image: camVideo }).then(function () { sending = false; }, function () { sending = false; });
+    }
+    requestAnimationFrame(camLoop);
+  }
+
+  function stopCamera() {
+    camOn = false;
+    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    camVideo.srcObject = null;
+    camPanel.classList.remove("on");
+    btnCamera.setAttribute("aria-pressed", "false");
+    camLabel.textContent = "카메라 손 추적";
+    if (pinching && handCursor) pressEnd(handCursor.x, handCursor.y, "hand");
+    pinching = false; handCursor = null; smooth = null;
+    hintEl.innerHTML = "<b>손가락으로 그려보세요</b> · 잡아 밀면 날아가요";
+    hintEl.style.opacity = "1"; hintHidden = false; hideHintSoon();
+  }
+
+  btnCamera.addEventListener("click", function () {
+    if (camOn) { stopCamera(); wakeBar(); return; }
+    if (typeof Hands === "undefined") {
+      toast("손 추적 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.", 4500);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast("이 브라우저에서는 카메라를 쓸 수 없어요. 손가락·마우스로 그려보세요.", 4500);
+      return;
+    }
+    btnCamera.disabled = true;
+    camLabel.textContent = "카메라 여는 중…";
+    navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false })
+      .then(function (stream) {
+        camStream = stream;
+        camVideo.srcObject = stream;
+        return camVideo.play();
+      })
+      .then(function () {
+        if (!hands) {
+          hands = new Hands({ locateFile: function (file) { return "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/" + file; } });
+          hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
+          hands.onResults(onHandResults);
+        }
+        camOn = true;
+        camPanel.classList.add("on");
+        btnCamera.setAttribute("aria-pressed", "true");
+        camLabel.textContent = "카메라 끄기";
+        setCamStatus("손을 카메라에 보여주세요", false);
+        hintEl.innerHTML = "<b>엄지와 검지를 붙여 그려보세요</b> · 떼면 구름이 완성돼요";
+        hintEl.style.opacity = "1"; hintHidden = false;
+        setTimeout(hideHintSoon, 7000);
+        toast("카메라가 켜졌어요. 손을 보여주고 엄지와 검지를 붙여 그려보세요.", 4000);
+        camLoop();
+      })
+      .catch(function (err) {
+        camOn = false;
+        camPanel.classList.remove("on");
+        if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
+          toast("카메라 권한이 필요해요. 브라우저에서 카메라를 허용한 뒤 다시 눌러주세요.", 5000);
+        } else if (err && err.name === "NotFoundError") {
+          toast("카메라를 찾지 못했어요. 웹캠을 연결한 뒤 다시 눌러주세요.", 5000);
+        } else {
+          toast("카메라를 열지 못했어요. 다른 앱이 카메라를 쓰고 있지 않은지 확인해주세요.", 5000);
+        }
+      })
+      .then(function () { btnCamera.disabled = false; if (!camOn) camLabel.textContent = "카메라 손 추적"; });
+    wakeBar();
+  });
+})();
+</script>
+</body>
+</html>
